@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No-show call planner</title>
+<meta name="claude:search" content="An interactive demo for a clinic no-show prediction project. Move a slider to choose how many patients staff call each day and see the would-be no-shows reached, cost, net value and pilot size; a second tab scores a made-up patient with the real scorecard model and shows the reasons. Styled like a precision instrument in aluminium grey, black and an orange pointer. Also a what-if calculator, ROI simulator or model playground.">
+<meta name="description" content="Interactive demo of a clinic no-show risk model: plan daily reminder calls and try the scorecard on a made-up patient. Practice project on public data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#ffffff,#1c1d20);--ink:light-dark(#111214,#ececee);--ink2:light-dark(#555b63,#a3a7ae);
+--line:light-dark(#d2d4d8,#2d2f34);--grid:light-dark(#ebecee,#27292d);--axis:light-dark(#b4b7bd,#4c4f55);
+--accent:#ff4f00;--m:light-dark(#e8501c,#f2662e);--r:light-dark(#257de0,#4b9bf0);--g:light-dark(#8a8f98,#7d828a);
+--up:light-dark(#b8400f,#ff8a5c);--down:light-dark(#1b64be,#7fb6f5);--track:light-dark(#c9ccd1,#33363c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:8px}
+h1{font-weight:600;font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 10px;letter-spacing:-.01em}
+h2{font-weight:600;font-size:22px;line-height:1.2;margin:0 0 6px}
+h3{font-weight:600;font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px;max-width:70ch}
+.lede{font-size:17px}
+.note{color:var(--ink2);font-size:14px}
+a{color:inherit;text-underline-offset:3px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+.tabs button{font:inherit;font-weight:500;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.readout div{background:var(--panel);padding:14px 16px}
+.readout b{display:block;font-weight:600;font-size:clamp(26px,3.2vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}
+.readout span{display:block;color:var(--ink2);font-size:14px;line-height:1.35;margin-top:4px}
+.scale{margin:22px 0 6px}
+.scale label{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:18px;font-weight:500}
+.scale label output{font-size:30px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:6px 0 0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--accent) var(--fill,20%),var(--track) var(--fill,20%))}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--track)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:var(--accent);border:3px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--accent);border:3px solid var(--ink)}
+.ticks{display:flex;justify-content:space-between;color:var(--ink2);font-size:13px;padding:0 4px;font-variant-numeric:tabular-nums}
+.say{font-size:17px;margin:14px 0 0;max-width:80ch}
+.say strong{font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--ink2);margin:4px 0 8px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:300px;touch-action:pan-y}
+.chart text{font:13px Geist,system-ui,sans-serif;fill:var(--ink2);font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
+.tip b{font-weight:600}
+.tip i{display:inline-block;width:10px;height:3px;vertical-align:middle;margin-right:6px}
+.assume{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:10px;align-items:end}
+.field label{display:block;font-size:14px;color:var(--ink2);line-height:1.3;margin-bottom:4px}
+.field input,.field select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--axis);border-radius:10px;background:var(--panel);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.btn{font:inherit;font-weight:500;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);font-size:15px}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:500;color:var(--ink2);font-size:14px}
+tbody tr td:first-child{font-weight:500}
+.big{font-size:clamp(28px,3.4vw,40px);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.keyfig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.keyfig .card span{display:block;color:var(--ink2);font-size:14px;line-height:1.35;margin-top:4px}
+.try{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;margin-top:20px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.checks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.checks label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--axis);border-radius:10px;background:var(--panel);cursor:pointer;font-size:15px}
+.checks input{width:18px;height:18px;accent-color:var(--accent)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.presets button{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--axis);background:transparent;color:var(--ink);cursor:pointer}
+.risk{font-size:clamp(48px,7vw,76px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:14px;border-radius:7px;background:var(--track);margin:18px 0 46px}
+.gauge .fill{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--accent)}
+.gauge .mark{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
+.gauge .mark span{position:absolute;top:24px;font-size:13px;color:var(--ink2);white-space:nowrap;line-height:1.25}
+.gauge .mark.a span{right:6px;text-align:right}.gauge .mark.c span{left:6px}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:600;padding:6px 12px;border-radius:999px;border:2px solid var(--ink)}
+.status::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.status.on{color:var(--up);border-color:var(--up)}
+.status.off{color:var(--ink2);border-color:var(--axis)}
+.reasons{margin:14px 0 6px;padding-left:20px}
+.reasons li{margin-bottom:4px}
+.fx{margin-top:10px}
+.fx div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 9.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.fx .bar{height:10px;border-radius:5px}
+.fx .bar.up{background:var(--m)}
+.fx .bar.down{background:var(--r)}
+.fx em{font-style:normal;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.warn{color:var(--up);font-size:14px;grid-column:1/-1;margin:0}
+footer{border-top:1px solid var(--line);margin-top:28px}
+footer p{font-size:14px;color:var(--ink2)}
+@media(max-width:900px){.readout{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.try{grid-template-columns:minmax(0,1fr)}.assume{grid-template-columns:repeat(2,minmax(0,1fr))}.keyfig{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--ink2)}.stack td:first-child{padding-inline-start:0}.stack td:first-child::before{display:none}.fx div{grid-template-columns:minmax(0,1fr) 9.5em}.fx .bar{grid-column:1/-1;grid-row:2}.form{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>No-show call planner</h1>
+<p class="lede">A clinic can phone some patients before their appointment, but not all of them. Choose how many to call each day, and see what a no-show risk model adds compared with calling at random.</p>
+<p class="note">Practice project on public data: 13,389 appointments over the last 5 clinic days of the data (2–8 June 2016), from public clinics in Vitória, Brazil. Money figures use illustrative assumptions that you can change. Part of <a href="https://github.com/MahtabKhosravi/clinic-no-show-prediction">the clinic no-show prediction project</a>.</p>
+<div class="tabs" role="tablist" aria-label="Demo sections">
+<button id="tab-plan" role="tab" aria-selected="true" aria-controls="plan">Plan the calls</button>
+<button id="tab-try" role="tab" aria-selected="false" aria-controls="try">Try the model</button>
+</div>
+</div>
+</header>
+
+<main>
+<section id="plan" class="band" role="tabpanel" aria-labelledby="tab-plan" style="padding-top:12px">
+<div class="wrap">
+<div class="readout" aria-live="polite">
+<div><b id="k-calls">–</b><span>calls a day</span></div>
+<div><b id="k-reach">–</b><span id="k-reach-s">would-be no-shows reached a day</span></div>
+<div><b id="k-per100">–</b><span id="k-per100-s">would-be no-shows per 100 calls</span></div>
+<div><b id="k-net">–</b><span id="k-net-s">net value a day</span></div>
+</div>
+
+<div class="scale">
+<label for="share">Call the riskiest <output id="share-out" for="share">20%</output> of each day's appointments</label>
+<input id="share" type="range" min="1" max="100" step="1" value="20" aria-describedby="say">
+<div class="ticks" aria-hidden="true"><span>1%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+</div>
+<p class="say" id="say"></p>
+
+<div class="grid2">
+<div class="card">
+<h3>Share of all no-shows the calls reach</h3>
+<div class="legend"><span><i style="border-color:var(--m)"></i>Model (version 1)</span><span><i style="border-color:var(--r)"></i>Longest wait first</span><span><i style="border-color:var(--g);border-top-style:dashed"></i>Random calling</span></div>
+<div class="chart" id="c-gain"><svg role="img" aria-label="Line chart: share of all no-shows reached by the share of appointments called, for the model, the longest-wait rule and random calling"></svg><div class="tip" hidden></div></div>
+<p class="note">Bottom axis: share of each day's appointments called. Hover over or tap the chart to read any point, or click it to move the slider there.</p>
+</div>
+<div class="card">
+<h3>Net value a day, after call costs</h3>
+<div class="legend"><span><i style="border-color:var(--m)"></i>Model (version 1)</span><span><i style="border-color:var(--r)"></i>Longest wait first</span><span><i style="border-color:var(--g);border-top-style:dashed"></i>Random calling</span></div>
+<div class="chart" id="c-net"><svg role="img" aria-label="Line chart: net value a day in dollars by the share of appointments called"></svg><div class="tip" hidden></div></div>
+<p class="note">Net value = kept slots × value of a slot − calls × cost of a call, using the assumptions below. When even random calls pay for themselves, more calls always add value. The model matters because staff time is limited: at any number of calls, it reaches more no-shows.</p>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h2>Assumptions</h2>
+<p class="note">These are illustrative, not real clinic costs. In a real project the clinic provides them, and the pilot measures how many reached patients a call actually saves.</p>
+<div class="assume">
+<div class="field"><label for="cost">Cost of one call ($)</label><input id="cost" type="number" min="0" max="100" step="0.5" inputmode="decimal"></div>
+<div class="field"><label for="value">Value of a kept or refilled slot ($)</label><input id="value" type="number" min="1" max="2000" step="5" inputmode="decimal"></div>
+<div class="field"><label for="success">Reached no-shows a call saves (%)</label><input id="success" type="number" min="1" max="100" step="1" inputmode="numeric"></div>
+<div class="field"><label for="year">Clinic days a year</label><input id="year" type="number" min="1" max="366" step="1" inputmode="numeric"></div>
+</div>
+<div class="row"><button class="btn" id="reset" type="button">Reset to the report's assumptions</button><span class="note" id="assume-note"></span></div>
+</div>
+
+<div class="keyfig">
+<div class="card"><div class="big" id="f-extra">–</div><span id="f-extra-s">extra value a year from calling by risk instead of at random</span></div>
+<div class="card"><div class="big" id="f-be">–</div><span id="f-be-s">of reached no-shows a call must save for the calls to pay for themselves</span></div>
+<div class="card"><div class="big" id="f-pilot">–</div><span id="f-pilot-s">clinic days of randomized pilot to prove the calls work</span></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h2 id="t-title">At 20% called</h2>
+<div class="scroll"><table class="stack" id="t-res"><thead><tr><th>Measure</th><th>Model (version 1)</th><th>Longest wait first</th><th>Random calling</th></tr></thead><tbody></tbody></table></div>
+<p class="note" style="margin-top:10px">All three call the same number of patients. They differ only in <em>which</em> patients they choose.</p>
+</div>
+</div>
+</section>
+
+<section id="try" class="band" role="tabpanel" aria-labelledby="tab-try" hidden style="padding-top:12px">
+<div class="wrap">
+<p class="lede">Enter a made-up patient's details. The model scores them the same way it scores the daily call list: a starting score plus points for each fact, turned into a risk. The model only scores appointments booked at least 2 days ahead, because those are the patients a reminder call can still reach.</p>
+<div class="presets" role="group" aria-label="Example patients"><span class="note" style="align-self:center">Made-up examples:</span><button type="button" data-p="0">Teen, long wait, missed before</button><button type="button" data-p="1">Senior who always attends</button><button type="button" data-p="2">Young adult, first visit</button></div>
+<div class="try">
+<div class="card">
+<div class="form">
+<div class="field"><label for="wait">Days between booking and appointment</label><input id="wait" type="number" min="2" max="180" step="1" inputmode="numeric"></div>
+<div class="field"><label for="age">Age</label><input id="age" type="number" min="0" max="115" step="1" inputmode="numeric"></div>
+<div class="field"><label for="appts">Earlier appointments on record</label><input id="appts" type="number" min="0" max="50" step="1" inputmode="numeric"></div>
+<div class="field"><label for="missed">Of those, how many were missed</label><input id="missed" type="number" min="0" max="50" step="1" inputmode="numeric"></div>
+<div class="field"><label for="sex">Sex</label><select id="sex"><option value="F">Female</option><option value="M">Male</option></select></div>
+<div class="field"><label for="day">Day of the appointment</label><select id="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select></div>
+<p class="warn" id="warn" hidden>Missed appointments can't be more than the earlier appointments on record, so they are counted as equal.</p>
+<div class="checks">
+<label><input type="checkbox" id="welfare">Receives welfare</label>
+<label><input type="checkbox" id="bp">High blood pressure</label>
+<label><input type="checkbox" id="diab">Diabetes</label>
+<label><input type="checkbox" id="alco">Alcohol use disorder</label>
+<label><input type="checkbox" id="dis">Has a disability</label>
+</div>
+</div>
+<p class="note" style="margin:16px 0 0">The model only uses facts the clinic knows 2 days before the appointment. It doesn't use whether a text reminder was sent, because that is a clinic action that follows a policy, not a trait of the patient. Waiting time and age are counted in bands, earlier appointments up to 5 and earlier misses up to 3, exactly as in the notebook.</p>
+</div>
+<div class="card" aria-live="polite">
+<p class="note" style="margin:0">Risk of missing this appointment</p>
+<div class="risk" id="r-risk">–</div>
+<div class="gauge" aria-hidden="true"><div class="fill" id="r-fill"></div><div class="mark a" id="r-avg"><span>Average<br>patient</span></div><div class="mark c" id="r-cut"><span>Call list<br>starts</span></div></div>
+<span class="status" id="r-status">–</span>
+<h3 style="margin-top:16px">Top reasons staff would see</h3>
+<ol class="reasons" id="r-reasons"></ol>
+<h3 style="margin-top:14px">Every fact the model used for this patient</h3>
+<p class="note" style="margin:0">Compared with a child aged 0–12, booked 2–7 days ahead, for a Friday, with no history and none of the conditions.</p>
+<div class="fx" id="r-fx"></div>
+</div>
+</div>
+<p class="note" style="margin-top:14px">The model ranks patients so staff can offer a reminder call. It never refuses or delays care. The fairness review in the report checks that the call list treats groups fairly.</p>
+</div>
+</section>
+</main>
+
+<footer class="band">
+<div class="wrap">
+<p>Numbers come from the project notebook: the planner from Blocks 22, 23, 28 and 29, tested on the last 5 clinic days, and the model from Blocks 27 and 29. Read the <a href="https://github.com/MahtabKhosravi/clinic-no-show-prediction/blob/main/no-show-project-final-report.pdf">full report (PDF)</a>, the <a href="https://github.com/MahtabKhosravi/clinic-no-show-prediction/blob/main/MODEL_CARD.md">model card</a> or the <a href="https://github.com/MahtabKhosravi/clinic-no-show-prediction/blob/main/clinic-no-show-analysis.ipynb">notebook</a>.</p>
+<p>Data: <a href="https://www.kaggle.com/datasets/joniarroba/noshowappointments">Medical Appointment No Shows</a> on Kaggle, by Joni Hoppen and Aquarela Analytics, licensed CC BY-NC-SA 4.0. Independent practice project on public data, not for clinical use.</p>
+</div>
+</footer>
+
+<script>
+{
+const D = {"appts_a_day":2677.8,"noshow_rate":0.2669,"curve":[[1,26.4,13.0,10.2],[2,53.2,23.8,17.6],[3,80.0,34.8,23.8],[4,106.6,44.2,33.2],[5,133.4,55.0,41.4],[6,160.2,65.0,49.2],[7,187.0,77.0,59.2],[8,213.6,87.2,68.2],[9,240.4,97.8,76.6],[10,267.4,106.0,85.4],[11,294.0,115.4,93.4],[12,320.8,125.0,102.4],[13,347.8,135.0,111.4],[14,374.6,143.8,119.8],[15,401.2,152.8,126.8],[16,427.8,164.0,136.4],[17,454.6,172.2,144.6],[18,481.6,181.4,151.2],[19,508.4,192.0,157.8],[20,535.2,203.4,165.0],[21,561.8,211.0,172.8],[22,588.6,219.4,180.8],[23,615.2,227.4,187.2],[24,642.2,235.8,193.6],[25,669.2,244.2,201.6],[26,695.6,251.8,208.6],[27,722.4,259.8,215.4],[28,749.4,267.2,222.8],[29,776.2,273.6,230.4],[30,803.0,281.4,238.6],[31,829.6,292.4,247.4],[32,856.4,298.8,255.4],[33,883.2,305.8,263.4],[34,909.8,312.0,271.0],[35,936.6,319.2,277.4],[36,963.4,325.6,285.4],[37,990.4,334.0,293.8],[38,1017.2,341.8,300.8],[39,1044.0,349.2,307.8],[40,1070.8,358.8,317.0],[41,1097.2,364.4,324.2],[42,1124.2,372.4,332.0],[43,1151.0,379.0,340.0],[44,1177.8,386.4,348.0],[45,1204.4,393.2,353.6],[46,1231.2,399.4,362.0],[47,1258.0,406.4,370.4],[48,1285.0,413.6,377.6],[49,1311.6,419.0,383.8],[50,1338.6,425.6,393.8],[51,1365.2,433.0,401.4],[52,1391.8,441.4,408.8],[53,1418.8,450.4,415.6],[54,1445.6,457.6,422.6],[55,1472.6,464.6,430.4],[56,1499.0,470.4,441.0],[57,1525.8,479.0,448.2],[58,1552.6,485.6,456.0],[59,1579.6,492.8,462.4],[60,1606.2,499.2,469.0],[61,1632.8,505.0,474.6],[62,1659.6,512.6,482.4],[63,1686.4,519.2,488.6],[64,1713.4,526.0,495.6],[65,1740.4,532.2,500.8],[66,1767.0,538.4,508.2],[67,1793.6,544.2,512.6],[68,1820.4,551.2,518.4],[69,1847.2,557.0,525.0],[70,1874.0,563.0,533.2],[71,1900.6,570.6,539.8],[72,1927.4,577.0,547.4],[73,1954.4,581.6,554.6],[74,1981.2,586.4,560.8],[75,2008.0,590.6,566.6],[76,2034.6,595.2,571.4],[77,2061.6,600.0,575.2],[78,2088.2,605.0,581.8],[79,2115.0,610.0,586.2],[80,2141.8,613.8,591.4],[81,2168.4,619.8,599.2],[82,2195.2,624.2,605.4],[83,2222.2,630.8,610.6],[84,2249.0,639.6,616.4],[85,2275.8,644.2,621.8],[86,2302.2,648.6,626.8],[87,2329.0,654.0,633.0],[88,2356.0,658.4,640.4],[89,2382.8,663.2,644.6],[90,2409.6,667.4,650.6],[91,2436.4,672.4,656.6],[92,2463.2,678.6,663.6],[93,2489.8,685.0,670.2],[94,2516.6,690.2,675.8],[95,2543.6,694.4,682.0],[96,2570.2,698.0,689.0],[97,2596.8,702.8,694.4],[98,2623.6,708.4,701.8],[99,2650.4,711.8,707.6],[100,2677.8,714.6,714.6]],"start":-1.007495,"effects":{"Scholarship":0.233721,"Hypertension":-0.057087,"Diabetes":0.141715,"Alcoholism":0.373984,"has_disability":-0.007633,"prior_appts_c":-0.064382,"prior_missed_c":0.325251,"wait_band_8-14 days":0.23525,"wait_band_15-30 days":0.351601,"wait_band_31-60 days":0.417436,"wait_band_61+ days":0.312189,"age_group_Teen (13-18)":0.242741,"age_group_Young adult (19-35)":0.164382,"age_group_Adult (36-60)":-0.195653,"age_group_Senior (61+)":-0.497381,"Gender_M":0.030312,"weekday_Monday":0.035446,"weekday_Saturday":0.095244,"weekday_Thursday":-0.095486,"weekday_Tuesday":-0.026889,"weekday_Wednesday":-0.103125},"avg_risk":0.2908,"top20_cutoff":0.3556};
+const $ = id => document.getElementById(id);
+const DEF = {cost: 4, value: 100, success: 20, year: 250};
+const NS = 'http://www.w3.org/2000/svg';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('noshow-planner') || '{}'); } catch (e) {}
+const st = Object.assign({p: 20}, DEF, saved);
+
+const money = v => (v < 0 ? '−$' : '$') + Math.round(Math.abs(v)).toLocaleString('en-US');
+const kmoney = v => Math.abs(v) >= 1e6 ? (v < 0 ? '−$' : '$') + (Math.abs(v) / 1e6).toFixed(2) + 'M' : (v < 0 ? '−$' : '$') + Math.round(Math.abs(v) / 1000).toLocaleString('en-US') + 'k';
+const int = v => Math.round(v).toLocaleString('en-US');
+const pct1 = v => (Math.round(v * 10) / 10).toFixed(1) + '%';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+// planner maths, per % of each day's appointments called
+// calling everyone (100%) reaches every no-show, so the last curve row holds the exact totals a day
+const totalNoShows = D.curve[D.curve.length - 1][2], randomRate = totalNoShows / D.curve[D.curve.length - 1][1];
+function calc(p) {
+  const [, calls, model, rule] = D.curve[p - 1];
+  const random = calls * randomRate;
+  const s = st.success / 100, V = st.value, C = st.cost;
+  const net = r => r * s * V - calls * C;
+  return {p, calls, model, rule, random, s,
+    netM: net(model), netR: net(rule), netX: net(random),
+    per100: x => x / calls * 100,
+    reachPct: x => x / totalNoShows * 100,
+    breakEven: calls * C / (model * V) * 100,
+    extraYear: (model - random) * s * V * st.year,
+    extraRuleYear: (model - rule) * s * V * st.year};
+}
+function pilot(pu, s, perDay) {
+  const za = 1.959964, zb = 0.841621, pc = pu * (1 - s), pb = (pu + pc) / 2;
+  const n = ((za * Math.sqrt(2 * pb * (1 - pb)) + zb * Math.sqrt(pu * (1 - pu) + pc * (1 - pc))) / (pu - pc)) ** 2;
+  return {n: Math.ceil(n), days: Math.ceil(2 * n / perDay)};
+}
+
+// small line-chart drawer: series of values for x = 0..100
+function nice(lo, hi, n) {
+  const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), e = raw / mag;
+  const step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
+  const t = []; for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.999; v += step) t.push(+v.toFixed(8));
+  return t;
+}
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const charts = [];
+function makeChart(id, series, yfmt, tipfmt) {
+  const box = $(id), svg = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const ch = {box, svg, tip, series, yfmt, tipfmt, hover: null};
+  ch.draw = () => {
+    const W = svg.clientWidth || 600, H = svg.clientHeight || 300, m = {l: 58, r: 14, t: 12, b: 30};
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.textContent = '';
+    const data = series.map(s => s.values());
+    let lo = Math.min(0, ...data.flat()), hi = Math.max(...data.flat());
+    const ticks = nice(lo, hi, 5); lo = ticks[0]; hi = ticks[ticks.length - 1];
+    const x = v => m.l + v / 100 * (W - m.l - m.r), y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+    ch.x = x; ch.m = m; ch.W = W;
+    for (const t of ticks) {
+      el('line', {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1}, svg);
+      el('text', {x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end'}, svg).textContent = yfmt(t);
+    }
+    for (const t of [0, 25, 50, 75, 100]) el('text', {x: x(t), y: H - 8, 'text-anchor': t === 0 ? 'start' : t === 100 ? 'end' : 'middle'}, svg).textContent = t + '%';
+    series.forEach((s, i) => {
+      const d = data[i].map((v, k) => (k ? 'L' : 'M') + x(k).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
+      el('path', {d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-dasharray': s.dash || '', 'stroke-linejoin': 'round'}, svg);
+    });
+    const p = st.p;
+    el('line', {x1: x(p), x2: x(p), y1: m.t, y2: H - m.b, stroke: 'var(--accent)', 'stroke-width': 2}, svg);
+    series.forEach((s, i) => el('circle', {cx: x(p), cy: y(data[i][p]), r: 5, fill: s.color, stroke: 'var(--panel)', 'stroke-width': 2}, svg));
+    if (ch.hover !== null && ch.hover !== p) {
+      const h = ch.hover;
+      el('line', {x1: x(h), x2: x(h), y1: m.t, y2: H - m.b, stroke: 'var(--ink2)', 'stroke-width': 1, 'stroke-dasharray': '3 3'}, svg);
+      series.forEach((s, i) => el('circle', {cx: x(h), cy: y(data[i][h]), r: 4, fill: s.color, stroke: 'var(--panel)', 'stroke-width': 2}, svg));
+    }
+    const hit = el('rect', {x: m.l, y: 0, width: Math.max(0, W - m.l - m.r), height: H, fill: 'transparent', style: 'cursor:crosshair'}, svg);
+    hit.addEventListener('pointermove', ev => hover(ch, ev));
+    hit.addEventListener('pointerleave', () => { ch.hover = null; tip.hidden = true; ch.draw(); });
+    hit.addEventListener('click', ev => { const h = pAt(ch, ev); if (h) setP(h); });
+  };
+  charts.push(ch);
+  return ch;
+}
+function pAt(ch, ev) {
+  const r = ch.svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (ch.W / r.width);
+  return Math.max(1, Math.min(100, Math.round((px - ch.m.l) / (ch.W - ch.m.l - ch.m.r) * 100)));
+}
+function hover(ch, ev) {
+  const h = pAt(ch, ev);
+  if (h !== ch.hover) { ch.hover = h; ch.draw(); }
+  const c = calc(h);
+  ch.tip.innerHTML = `<b>Calling ${h}% · ${int(c.calls)} calls a day</b><br>` + ch.series.map((s, i) => `<i style="background:${s.color}"></i>${esc(s.name)}: ${esc(ch.tipfmt(s.values()[h], c, i))}`).join('<br>');
+  ch.tip.hidden = false;
+  const r = ch.box.getBoundingClientRect(), tw = ch.tip.offsetWidth;
+  let left = ev.clientX - r.left + 14; if (left + tw > r.width) left = ev.clientX - r.left - tw - 14;
+  ch.tip.style.left = Math.max(0, left) + 'px'; ch.tip.style.top = '8px';
+}
+const range = n => Array.from({length: 101}, (_, p) => n(p));
+const reachSeries = [
+  {name: 'Model (version 1)', color: 'var(--m)', values: () => range(p => p ? calc(p).reachPct(calc(p).model) : 0)},
+  {name: 'Longest wait first', color: 'var(--r)', values: () => range(p => p ? calc(p).reachPct(calc(p).rule) : 0)},
+  {name: 'Random calling', color: 'var(--g)', dash: '6 5', values: () => range(p => p ? calc(p).reachPct(calc(p).random) : 0)}];
+const netSeries = [
+  {name: 'Model (version 1)', color: 'var(--m)', values: () => range(p => p ? calc(p).netM : 0)},
+  {name: 'Longest wait first', color: 'var(--r)', values: () => range(p => p ? calc(p).netR : 0)},
+  {name: 'Random calling', color: 'var(--g)', dash: '6 5', values: () => range(p => p ? calc(p).netX : 0)}];
+makeChart('c-gain', reachSeries, v => v + '%', v => pct1(v) + ' of no-shows');
+makeChart('c-net', netSeries, v => Math.abs(v) >= 1000 ? (v < 0 ? '−$' : '$') + (Math.abs(v) / 1000) + 'k' : money(v), v => money(v) + ' a day');
+
+function renderPlan() {
+  const c = calc(st.p);
+  $('share').value = st.p; $('share-out').textContent = st.p + '%';
+  $('share').style.setProperty('--fill', ((st.p - 1) / 99 * 100) + '%');
+  $('k-calls').textContent = int(c.calls);
+  $('k-reach').textContent = int(c.model);
+  $('k-reach-s').textContent = `would-be no-shows reached a day (random calling: ${int(c.random)})`;
+  $('k-per100').textContent = (Math.round(c.per100(c.model) * 10) / 10).toFixed(1);
+  $('k-per100-s').textContent = `would-be no-shows per 100 calls (random: ${(D.noshow_rate * 100).toFixed(1)})`;
+  $('k-net').textContent = money(c.netM);
+  $('k-net-s').textContent = `net value a day, about ${kmoney(c.netM * st.year)} a year`;
+  const lift = c.model / c.random;
+  $('say').innerHTML = `Calling the riskiest <strong>${st.p}%</strong> means <strong>${int(c.calls)} calls a day</strong>. They reach <strong>${int(c.model)}</strong> patients who would otherwise miss (${pct1(c.reachPct(c.model))} of all no-shows), <strong>${lift.toFixed(2)}×</strong> as many as the same number of random calls. If calls save ${esc(st.success)}% of the no-shows they reach, that's worth <strong>${money(c.netM)} a day</strong> after call costs.`;
+  $('f-extra').textContent = kmoney(c.extraYear);
+  $('f-extra-s').textContent = `extra value a year from calling by risk instead of at random (${kmoney(c.extraRuleYear)} more than the longest-wait rule)`;
+  $('f-be').textContent = pct1(c.breakEven);
+  $('f-be-s').textContent = c.breakEven <= st.success ? `of reached no-shows a call must save for the calls to pay for themselves. The assumption of ${st.success}% is above it.` : `of reached no-shows a call must save for the calls to pay for themselves. The assumption of ${st.success}% is below it, so the calls lose money.`;
+  const pu = c.model / c.calls, pl = pilot(pu, c.s, c.calls), plBE = pilot(pu, Math.min(c.breakEven / 100, 0.999), c.calls);
+  $('f-pilot').textContent = isFinite(pl.days) ? String(pl.days) : '–';
+  $('f-pilot-s').textContent = `clinic days of randomized pilot (${int(pl.n)} patients per group) to see a ${st.success}% effect: half the list is called and half gets usual care. To detect a break-even effect it takes ${int(plBE.days)} days (${int(plBE.n)} per group).`;
+  $('t-title').textContent = `At ${st.p}% called: ${int(c.calls)} calls a day`;
+  const rows = [
+    ['Would-be no-shows reached a day', [c.model, c.rule, c.random].map(int)],
+    ['Share of all no-shows reached', [c.model, c.rule, c.random].map(v => pct1(c.reachPct(v)))],
+    ['Would-be no-shows per 100 calls', [c.model, c.rule, c.random].map(v => (Math.round(c.per100(v) * 10) / 10).toFixed(1))],
+    ['Slots kept or refilled a day', [c.model, c.rule, c.random].map(v => int(v * c.s))],
+    ['Net value a day', [c.netM, c.netR, c.netX].map(money)],
+    ['Net value a year', [c.netM, c.netR, c.netX].map(v => kmoney(v * st.year))]];
+  $('t-res').tBodies[0].innerHTML = rows.map(([k, v]) => `<tr><td>${esc(k)}</td>${v.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('');
+  const isDef = Object.keys(DEF).every(k => +st[k] === DEF[k]);
+  $('assume-note').textContent = isDef ? "These are the report's assumptions." : "You've changed the assumptions, so the money figures differ from the report.";
+  charts.forEach(ch => ch.draw());
+}
+function setP(p) { st.p = p; save(); renderPlan(); }
+function save() { try { localStorage.setItem('noshow-planner', JSON.stringify(st)); } catch (e) {} }
+$('share').addEventListener('input', e => setP(+e.target.value));
+for (const k of Object.keys(DEF)) {
+  $(k).value = st[k];
+  $(k).addEventListener('input', e => {
+    const v = parseFloat(e.target.value), mn = +e.target.min, mx = +e.target.max;
+    if (!isFinite(v)) return;
+    st[k] = Math.min(mx, Math.max(mn, v)); save(); renderPlan();
+  });
+  $(k).addEventListener('change', e => { e.target.value = st[k]; });
+}
+$('reset').addEventListener('click', () => { Object.assign(st, DEF); for (const k of Object.keys(DEF)) $(k).value = DEF[k]; save(); renderPlan(); });
+const ro = new ResizeObserver(() => charts.forEach(ch => ch.draw()));
+charts.forEach(ch => ro.observe(ch.svg));
+
+// the scorecard model
+const E = D.effects;
+const LABEL = {
+  'wait_band_8-14 days': 'Waited 8–14 days', 'wait_band_15-30 days': 'Waited 15–30 days', 'wait_band_31-60 days': 'Waited 31–60 days', 'wait_band_61+ days': 'Waited 61+ days',
+  'age_group_Teen (13-18)': 'Teen (13–18)', 'age_group_Young adult (19-35)': 'Young adult (19–35)', 'age_group_Adult (36-60)': 'Adult (36–60)', 'age_group_Senior (61+)': 'Senior (61+)',
+  'Scholarship': 'Receives welfare', 'Hypertension': 'High blood pressure', 'Diabetes': 'Diabetes', 'Alcoholism': 'Alcohol use disorder', 'has_disability': 'Has a disability',
+  'Gender_M': 'Male', 'weekday_Monday': 'Monday appointment', 'weekday_Tuesday': 'Tuesday appointment', 'weekday_Wednesday': 'Wednesday appointment', 'weekday_Thursday': 'Thursday appointment', 'weekday_Saturday': 'Saturday appointment',
+  'prior_appts_c': 'Earlier appointments on record', 'prior_missed_c': 'Earlier missed appointments'};
+const PRESETS = [
+  {wait: 20, age: 16, appts: 5, missed: 3, sex: 'F', day: 'Tuesday', welfare: true, bp: false, diab: false, alco: false, dis: false},
+  {wait: 5, age: 72, appts: 4, missed: 0, sex: 'F', day: 'Thursday', welfare: false, bp: true, diab: true, alco: false, dis: false},
+  {wait: 35, age: 26, appts: 0, missed: 0, sex: 'M', day: 'Monday', welfare: false, bp: false, diab: false, alco: false, dis: false}];
+const NUM = ['wait', 'age', 'appts', 'missed'], SEL = ['sex', 'day'], BOX = ['welfare', 'bp', 'diab', 'alco', 'dis'];
+function fill(p) { NUM.concat(SEL).forEach(k => $(k).value = p[k]); BOX.forEach(k => $(k).checked = p[k]); renderTry(); }
+function readForm() {
+  const n = k => { const e = $(k), v = parseFloat(e.value); return isFinite(v) ? Math.min(+e.max, Math.max(+e.min, Math.round(v))) : +e.min; };
+  const f = {wait: n('wait'), age: n('age'), appts: n('appts'), missed: n('missed'), sex: $('sex').value, day: $('day').value};
+  BOX.forEach(k => f[k] = $(k).checked);
+  return f;
+}
+function featuresOf(f) {
+  const x = {}, w = f.wait, a = f.age, appts = Math.max(f.appts, f.missed);
+  if (w > 7) x[w <= 14 ? 'wait_band_8-14 days' : w <= 30 ? 'wait_band_15-30 days' : w <= 60 ? 'wait_band_31-60 days' : 'wait_band_61+ days'] = 1;
+  if (a > 12) x[a <= 18 ? 'age_group_Teen (13-18)' : a <= 35 ? 'age_group_Young adult (19-35)' : a <= 60 ? 'age_group_Adult (36-60)' : 'age_group_Senior (61+)'] = 1;
+  if (f.welfare) x.Scholarship = 1; if (f.bp) x.Hypertension = 1; if (f.diab) x.Diabetes = 1; if (f.alco) x.Alcoholism = 1; if (f.dis) x.has_disability = 1;
+  if (f.sex === 'M') x.Gender_M = 1;
+  if (f.day !== 'Friday') x['weekday_' + f.day] = 1;
+  if (appts) x.prior_appts_c = Math.min(appts, 5);
+  if (f.missed) x.prior_missed_c = Math.min(f.missed, 3);
+  return x;
+}
+function renderTry() {
+  const f = readForm(); $('warn').hidden = !(f.missed > f.appts);
+  const x = featuresOf(f);
+  let z = D.start; const parts = [];
+  for (const k in x) { const e = (E[k] || 0) * x[k]; z += e; parts.push({k, v: x[k], e}); }
+  const risk = 1 / (1 + Math.exp(-z));
+  $('r-risk').textContent = (risk * 100).toFixed(1) + '%';
+  $('r-fill').style.width = (risk * 100) + '%';
+  $('r-avg').style.left = (D.avg_risk * 100) + '%';
+  $('r-cut').style.left = (D.top20_cutoff * 100) + '%';
+  $('r-avg').querySelector('span').innerHTML = `Average patient<br>${(D.avg_risk * 100).toFixed(0)}%`;
+  $('r-cut').querySelector('span').innerHTML = `Call list starts<br>about ${(D.top20_cutoff * 100).toFixed(0)}%`;
+  const on = risk >= D.top20_cutoff, s = $('r-status');
+  s.textContent = on ? 'Likely on the call list (riskiest 20%)' : 'Not on the call list at 20%';
+  s.className = 'status ' + (on ? 'on' : 'off');
+  const name = p => p.k === 'prior_missed_c' ? `Missed ${p.v}${p.v >= 3 ? '+' : ''} earlier appointment${p.v === 1 ? '' : 's'}` : p.k === 'prior_appts_c' ? `${p.v}${p.v >= 5 ? '+' : ''} earlier appointment${p.v === 1 ? '' : 's'} on record` : LABEL[p.k] || p.k;
+  const up = parts.filter(p => p.e > 0).sort((a, b) => b.e - a.e).slice(0, 3);
+  $('r-reasons').innerHTML = up.length ? up.map(p => `<li>${esc(name(p))}</li>`).join('') : '<li>No fact raises this risk above the starting patient</li>';
+  const max = Math.max(0.3, ...parts.map(p => Math.abs(p.e)));
+  const sorted = parts.slice().sort((a, b) => b.e - a.e);
+  $('r-fx').innerHTML = sorted.length ? sorted.map(p => `<div><span>${esc(name(p))}</span><span class="bar ${p.e >= 0 ? 'up' : 'down'}" style="width:${(Math.abs(p.e) / max * 100).toFixed(1)}%"></span><em>${p.e >= 0 ? 'raises' : 'lowers'} odds ×${Math.exp(p.e).toFixed(2)}</em></div>`).join('') : '<p class="note">This patient has none of the facts, so the risk is the starting risk.</p>';
+}
+NUM.concat(SEL, BOX).forEach(k => $(k).addEventListener('input', renderTry));
+document.querySelectorAll('.presets button').forEach(b => b.addEventListener('click', () => fill(PRESETS[+b.dataset.p])));
+
+// tabs
+function show(which) {
+  const plan = which !== 'try';
+  $('plan').hidden = !plan; $('try').hidden = plan;
+  $('tab-plan').setAttribute('aria-selected', plan); $('tab-try').setAttribute('aria-selected', !plan);
+  if (plan) charts.forEach(ch => ch.draw());
+}
+$('tab-plan').addEventListener('click', () => { history.replaceState(null, '', '#plan'); show('plan'); });
+$('tab-try').addEventListener('click', () => { history.replaceState(null, '', '#try'); show('try'); });
+document.querySelector('[role=tablist]').addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const t = $('tab-plan').getAttribute('aria-selected') === 'true' ? 'tab-try' : 'tab-plan'; $(t).click(); $(t).focus(); }
+});
+
+fill(PRESETS[0]);
+renderPlan();
+show(location.hash === '#try' ? 'try' : 'plan');
+addEventListener('hashchange', () => show(location.hash === '#try' ? 'try' : 'plan'));
+}
+</script>
+</body>
+</html>

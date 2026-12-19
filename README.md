@@ -6,6 +6,10 @@ This project builds a simple, explainable model that ranks each day's appointmen
 
 > **Practice project on public data:** 110,527 appointments from public clinics in Vitória, Brazil (29 April to 8 June 2016). Money figures use illustrative assumptions, not real clinic costs.
 
+**Try it:** the [interactive demo](https://mahtabkhosravi.github.io/clinic-no-show-prediction/) lets you choose how many patients to call each day and see what the calls reach and what they're worth. It also scores a made-up patient with the real model and shows the reasons.
+
+**Start here:** the [full report (PDF)](no-show-project-final-report.pdf) explains every step, finding and decision in plain language. The [model card](MODEL_CARD.md) is a one-page summary of the model, and the [notebook](clinic-no-show-analysis.ipynb) has all the code with its results.
+
 ## Results at a glance
 
 | Question | Result |
@@ -143,11 +147,12 @@ Assumptions: $4 a call, $100 for each slot kept or refilled, 20% of reached woul
 | File | What it is |
 |---|---|
 | `README.md` | This summary |
-| `no-show-project-final-report.pdf` | The full report: every step, finding and decision, with all technical terms explained in plain language |
-| `no-show-project-final-report.docx` | The same report as a Word file |
-| `MODEL_CARD.md` | The model card: what the model is for, how well it works, and its limits |
-| `clinic-no-show-analysis.ipynb` | The Kaggle notebook with all 28 code blocks and their outputs |
-| `images/` | The charts used in this summary |
+| [`no-show-project-final-report.pdf`](no-show-project-final-report.pdf) | The full report: every step, finding and decision, with all technical terms explained in plain language |
+| [`no-show-project-final-report.docx`](no-show-project-final-report.docx) | The same report as a Word file |
+| [`MODEL_CARD.md`](MODEL_CARD.md) | The model card: what the model is for, how well it works, and its limits |
+| [`clinic-no-show-analysis.ipynb`](clinic-no-show-analysis.ipynb) | The Kaggle notebook: 28 analysis blocks with their outputs, plus Block 29, which exports the numbers for the demo |
+| [`index.html`](index.html) | The [interactive demo](https://mahtabkhosravi.github.io/clinic-no-show-prediction/): a call planner and a "try the model" page, built from the notebook's results |
+| [`images/`](images) | The charts used in this summary |
 
 ## How to run it
 
